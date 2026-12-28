@@ -13,3 +13,11 @@ func ExampleEnsure() {
 	fmt.Println(headers.Get("Accept"))
 	// Output: application/json
 }
+
+func ExampleNested() {
+	var hits map[string]map[int]int
+	mapx.Nested(&hits, "/orders")[200]++
+	mapx.Nested(&hits, "/orders")[200]++
+	fmt.Println(hits["/orders"][200])
+	// Output: 2
+}
