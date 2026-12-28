@@ -6,7 +6,10 @@ import (
 	"github.com/arbachak/mapx"
 )
 
-var benchMap map[string]int
+var (
+	benchMap       map[string]int
+	benchNestedMap map[string]map[int]int
+)
 
 func BenchmarkEnsureFirstWrite(b *testing.B) {
 	b.Run("Mapx", func(b *testing.B) {
@@ -44,5 +47,50 @@ func BenchmarkEnsure(b *testing.B) {
 			m["x"]++
 		}
 		benchMap = m
+	})
+}
+
+func BenchmarkNestedFirstWrite(b *testing.B) {
+	b.Run("Mapx", func(b *testing.B) {
+		for i := 0; i < b.N; i++ {
+			var m map[string]map[int]int
+			mapx.Nested(&m, "x")[200]++
+			benchNestedMap = m
+		}
+	})
+	b.Run("Direct", func(b *testing.B) {
+		for i := 0; i < b.N; i++ {
+			m := make(map[string]map[int]int)
+			m["x"] = make(map[int]int)
+			m["x"][200]++
+			benchNestedMap = m
+		}
+	})
+}
+
+func BenchmarkNested(b *testing.B) {
+	b.Run("Mapx", func(b *testing.B) {
+		m := map[string]map[int]int{"x": {200: 0}}
+		b.ResetTimer()
+		for i := 0; i < b.N; i++ {
+			mapx.Nested(&m, "x")[200]++
+		}
+		benchNestedMap = m
+	})
+	b.Run("Direct", func(b *testing.B) {
+		m := map[string]map[int]int{"x": {200: 0}}
+		b.ResetTimer()
+		for i := 0; i < b.N; i++ {
+			if m == nil {
+				m = make(map[string]map[int]int)
+			}
+			inner := m["x"]
+			if inner == nil {
+				inner = make(map[int]int)
+				m["x"] = inner
+			}
+			inner[200]++
+		}
+		benchNestedMap = m
 	})
 }

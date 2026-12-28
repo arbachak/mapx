@@ -1,9 +1,10 @@
 # mapx
 
-Generic map helper for Go 1.18+ with zero dependencies.
+Generic map helpers for Go 1.18+ with zero dependencies.
 
 `mapx.Ensure` lets you write to a map without a separate nil check.
-It initializes the map only when needed and preserves existing entries.
+`mapx.Nested` does the same for nested maps. Both helpers initialize nil maps
+on demand and reuse non-nil maps, even when empty.
 
 ## Why Ensure?
 
@@ -28,6 +29,33 @@ mapx.Ensure(&event.Labels)["region"] = region
 Writing directly to a nil map would panic with `assignment to entry in nil map`.
 With `Ensure`, the field can stay nil until the first write.
 
+## Why Nested?
+
+When counting HTTP responses by path and status code, you may need to
+initialize both `hits` and `hits[path]` before the first write.
+
+**Without mapx**
+
+```go
+if hits == nil {
+	hits = make(map[string]map[int]int)
+}
+if hits[path] == nil {
+	hits[path] = make(map[int]int)
+}
+hits[path][status]++
+```
+
+**With mapx**
+
+```go
+mapx.Nested(&hits, path)[status]++
+```
+
+`Nested` initializes the outer map if needed. If the key is missing or its
+value is nil, it creates and stores a new inner map. Otherwise it returns
+the existing inner map, even if it is empty.
+
 ## Installation
 
 ```sh
@@ -39,6 +67,8 @@ go get github.com/arbachak/mapx
 ```go
 import "github.com/arbachak/mapx"
 ```
+
+### Ensure
 
 You can update a counter without a separate nil check.
 
@@ -57,6 +87,22 @@ var headers http.Header
 mapx.Ensure(&headers).Set("Accept", "application/json")
 ```
 
-- Pass the address of a map variable or field. `Ensure` panics if the pointer itself is nil.
-- Using `Ensure` with an interface key type such as `any` requires Go 1.20+.
+### Nested
+
+Repeated calls for the same path update the same set of counters.
+
+```go
+var hits map[string]map[int]int
+mapx.Nested(&hits, "/orders")[200]++
+mapx.Nested(&hits, "/orders")[200]++
+mapx.Nested(&hits, "/orders")[404]++
+// hits["/orders"][200] == 2
+// hits["/orders"][404] == 1
+```
+
+## Map semantics
+
+- Pass the address of a map variable or field. Both helpers panic if the pointer itself is nil.
+- Interface key types such as `any` require Go 1.20+. For a map keyed by
+  `any`, pass a string variable `key` as `mapx.Nested(&m, any(key))`.
 - Synchronize access to shared maps when any goroutine may write.
