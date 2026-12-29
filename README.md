@@ -3,8 +3,9 @@
 Generic map helpers for Go 1.18+ with zero dependencies.
 
 `mapx.Ensure` lets you write to a map without a separate nil check.
-`mapx.Nested` does the same for nested maps. Both helpers initialize nil maps
-on demand and reuse non-nil maps, even when empty.
+`mapx.Nested` does the same for nested maps. `mapx.Append` groups values by key
+in a map of slices. All three helpers initialize nil maps on demand and reuse
+non-nil maps, even when empty.
 
 ## Why Ensure?
 
@@ -56,6 +57,29 @@ mapx.Nested(&hits, path)[status]++
 value is nil, it creates and stores a new inner map. Otherwise it returns
 the existing inner map, even if it is empty.
 
+## Why Append?
+
+When grouping users by role, you can append to a nil slice, but you need
+a non-nil map to store the result.
+
+**Without mapx**
+
+```go
+if groups == nil {
+	groups = make(map[string][]string)
+}
+groups[role] = append(groups[role], name)
+```
+
+**With mapx**
+
+```go
+mapx.Append(&groups, role, name)
+```
+
+`Append` initializes the map on the first write and stores the updated slice
+under the same key.
+
 ## Installation
 
 ```sh
@@ -100,9 +124,27 @@ mapx.Nested(&hits, "/orders")[404]++
 // hits["/orders"][404] == 1
 ```
 
+### Append
+
+`Append` adds one or more values to a group, preserving order and duplicates.
+
+```go
+var groups map[string][]string
+mapx.Append(&groups, "editors", "Ana")
+more := []string{"Bo", "Cam"}
+mapx.Append(&groups, "editors", more...)
+// groups["editors"] contains ["Ana", "Bo", "Cam"]
+```
+
+With no values, `Append` leaves the map untouched. Passing an empty slice
+as `values...` won't initialize a nil map or create a missing key.
+
 ## Map semantics
 
-- Pass the address of a map variable or field. Both helpers panic if the pointer itself is nil.
+- Pass the address of a map variable or field. Passing a nil pointer causes
+  a panic unless you call `Append` with no values.
 - Interface key types such as `any` require Go 1.20+. For a map keyed by
-  `any`, pass a string variable `key` as `mapx.Nested(&m, any(key))`.
+  `any`, pass a string variable `key` as `any(key)` to `Nested` or `Append`.
+- For a map of `[]any` slices, pass a string variable `value` as
+  `mapx.Append(&m, key, any(value))`.
 - Synchronize access to shared maps when any goroutine may write.
