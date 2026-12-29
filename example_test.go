@@ -21,3 +21,11 @@ func ExampleNested() {
 	fmt.Println(hits["/orders"][200])
 	// Output: 2
 }
+
+func ExampleAppend() {
+	var groups map[string][]string
+	mapx.Append(&groups, "editors", "Ana")
+	mapx.Append(&groups, "editors", "Bo", "Cam")
+	fmt.Println(groups["editors"])
+	// Output: [Ana Bo Cam]
+}

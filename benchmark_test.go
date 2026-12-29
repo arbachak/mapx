@@ -9,6 +9,7 @@ import (
 var (
 	benchMap       map[string]int
 	benchNestedMap map[string]map[int]int
+	benchSliceMap  map[string][]int
 )
 
 func BenchmarkEnsureFirstWrite(b *testing.B) {
@@ -92,5 +93,46 @@ func BenchmarkNested(b *testing.B) {
 			inner[200]++
 		}
 		benchNestedMap = m
+	})
+}
+
+func BenchmarkAppendFirstWrite(b *testing.B) {
+	b.Run("Mapx", func(b *testing.B) {
+		for i := 0; i < b.N; i++ {
+			var m map[string][]int
+			mapx.Append(&m, "x", i)
+			benchSliceMap = m
+		}
+	})
+	b.Run("Direct", func(b *testing.B) {
+		for i := 0; i < b.N; i++ {
+			m := make(map[string][]int)
+			m["x"] = append(m["x"], i)
+			benchSliceMap = m
+		}
+	})
+}
+
+func BenchmarkAppend(b *testing.B) {
+	b.Run("Mapx", func(b *testing.B) {
+		m := map[string][]int{"x": make([]int, 0, 1)}
+		b.ResetTimer()
+		for i := 0; i < b.N; i++ {
+			mapx.Append(&m, "x", i)
+			m["x"] = m["x"][:0]
+		}
+		benchSliceMap = m
+	})
+	b.Run("Direct", func(b *testing.B) {
+		m := map[string][]int{"x": make([]int, 0, 1)}
+		b.ResetTimer()
+		for i := 0; i < b.N; i++ {
+			if m == nil {
+				m = make(map[string][]int)
+			}
+			m["x"] = append(m["x"], i)
+			m["x"] = m["x"][:0]
+		}
+		benchSliceMap = m
 	})
 }
