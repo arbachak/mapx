@@ -29,3 +29,12 @@ func ExampleAppend() {
 	fmt.Println(groups["editors"])
 	// Output: [Ana Bo Cam]
 }
+
+func ExampleGetOr() {
+	retries := map[string]int{"upload": 0}
+	fmt.Println(mapx.GetOr(retries, "upload", 3))
+	fmt.Println(mapx.GetOr(retries, "download", 3))
+	// Output:
+	// 0
+	// 3
+}

@@ -10,6 +10,7 @@ var (
 	benchMap       map[string]int
 	benchNestedMap map[string]map[int]int
 	benchSliceMap  map[string][]int
+	benchValue     int
 )
 
 func BenchmarkEnsureFirstWrite(b *testing.B) {
@@ -135,4 +136,24 @@ func BenchmarkAppend(b *testing.B) {
 		}
 		benchSliceMap = m
 	})
+}
+
+func BenchmarkGetOr(b *testing.B) {
+	m := map[string]int{"Present": 0}
+	for _, key := range []string{"Present", "Missing"} {
+		b.Run(key+"/Mapx", func(b *testing.B) {
+			for i := 0; i < b.N; i++ {
+				benchValue = mapx.GetOr(m, key, 3)
+			}
+		})
+		b.Run(key+"/Direct", func(b *testing.B) {
+			for i := 0; i < b.N; i++ {
+				value, ok := m[key]
+				if !ok {
+					value = 3
+				}
+				benchValue = value
+			}
+		})
+	}
 }
