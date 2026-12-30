@@ -3,6 +3,7 @@ package mapx_test
 import (
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/arbachak/mapx"
 )
@@ -37,4 +38,13 @@ func ExampleGetOr() {
 	// Output:
 	// 0
 	// 3
+}
+
+func ExampleGetOrInit() {
+	var logs map[string]*strings.Builder
+	newLog := func() *strings.Builder { return new(strings.Builder) }
+	mapx.GetOrInit(&logs, "api", newLog).WriteString("started")
+	mapx.GetOrInit(&logs, "api", newLog).WriteString(" ok")
+	fmt.Println(logs["api"].String())
+	// Output: started ok
 }

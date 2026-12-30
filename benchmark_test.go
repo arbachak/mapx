@@ -157,3 +157,73 @@ func BenchmarkGetOr(b *testing.B) {
 		})
 	}
 }
+
+func BenchmarkGetOrInitFirstWrite(b *testing.B) {
+	newValue := func() int { return 42 }
+	b.Run("Mapx", func(b *testing.B) {
+		for i := 0; i < b.N; i++ {
+			var m map[string]int
+			benchValue = mapx.GetOrInit(&m, "x", newValue)
+			benchMap = m
+		}
+	})
+	b.Run("Direct", func(b *testing.B) {
+		for i := 0; i < b.N; i++ {
+			value := newValue()
+			m := make(map[string]int)
+			m["x"] = value
+			benchValue = value
+			benchMap = m
+		}
+	})
+}
+
+func BenchmarkGetOrInit(b *testing.B) {
+	newValue := func() int { return 42 }
+	b.Run("Present/Mapx", func(b *testing.B) {
+		m := map[string]int{"x": 0}
+		b.ResetTimer()
+		for i := 0; i < b.N; i++ {
+			benchValue = mapx.GetOrInit(&m, "x", newValue)
+		}
+	})
+	b.Run("Present/Direct", func(b *testing.B) {
+		m := map[string]int{"x": 0}
+		b.ResetTimer()
+		for i := 0; i < b.N; i++ {
+			v, ok := m["x"]
+			if !ok {
+				v = newValue()
+				if m == nil {
+					m = make(map[string]int)
+				}
+				m["x"] = v
+			}
+			benchValue = v
+		}
+	})
+	b.Run("Missing/Mapx", func(b *testing.B) {
+		m := map[string]int{"other": 1}
+		b.ResetTimer()
+		for i := 0; i < b.N; i++ {
+			benchValue = mapx.GetOrInit(&m, "x", newValue)
+			delete(m, "x")
+		}
+	})
+	b.Run("Missing/Direct", func(b *testing.B) {
+		m := map[string]int{"other": 1}
+		b.ResetTimer()
+		for i := 0; i < b.N; i++ {
+			v, ok := m["x"]
+			if !ok {
+				v = newValue()
+				if m == nil {
+					m = make(map[string]int)
+				}
+				m["x"] = v
+			}
+			benchValue = v
+			delete(m, "x")
+		}
+	})
+}
