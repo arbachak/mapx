@@ -8,6 +8,7 @@ in a map of slices. These three helpers initialize nil maps on demand and reuse
 non-nil maps, even when empty.
 
 `mapx.GetOr` returns a fallback for a missing key without changing the map.
+`mapx.GetOrInit` creates and stores a value only when the key is missing.
 
 ## Why Ensure?
 
@@ -103,6 +104,34 @@ if !ok {
 limit := mapx.GetOr(retries, operation, 3)
 ```
 
+## Why GetOrInit?
+
+Suppose each service writes to its own log buffer. The `logs` map can start
+out nil. You only need to call `newLog` for the first message from each service.
+
+**Without mapx**
+
+```go
+log, ok := logs[service]
+if !ok {
+	log = newLog()
+	if logs == nil {
+		logs = make(map[string]*strings.Builder)
+	}
+	logs[service] = log
+}
+log.WriteString(message)
+```
+
+**With mapx**
+
+```go
+mapx.GetOrInit(&logs, service, newLog).WriteString(message)
+```
+
+This example assumes that every stored buffer is non-nil. If a key holds a
+nil pointer, `GetOrInit` returns it without calling `newLog`.
+
 ## Installation
 
 ```sh
@@ -175,16 +204,37 @@ fmt.Println(mapx.GetOr(retries, "download", 3)) // 3
 
 Go evaluates the fallback argument before the call, even when the key exists.
 
+### GetOrInit
+
+Pass a function to `GetOrInit` to create a value on demand. The first call
+below stores a new buffer. The second call reuses it without calling `newLog`
+again. For this example, also import `fmt` and `strings`.
+
+```go
+var logs map[string]*strings.Builder
+newLog := func() *strings.Builder { return new(strings.Builder) }
+mapx.GetOrInit(&logs, "api", newLog).WriteString("started")
+mapx.GetOrInit(&logs, "api", newLog).WriteString(" ok")
+fmt.Println(logs["api"].String()) // started ok
+```
+
+`GetOrInit` returns any stored value, including `0`, `false`, or `nil`.
+For a missing key, it calls the function once and stores the result, even
+if the result is nil. It initializes a nil map only after the function returns.
+
 ## Map semantics
 
-- Pass the address of a map variable or field to `Ensure`, `Nested`, and
-  `Append`. A nil pointer causes a panic unless you call `Append` with no values.
+- Pass the address of a map variable or field to `Ensure`, `Nested`, `Append`,
+  and `GetOrInit`. A nil pointer causes a panic unless you call `Append` with
+  no values.
 - Pass the map itself to `GetOr`. If the map is nil, `GetOr` returns the fallback.
+- Passing a nil function to `GetOrInit` causes a panic only if the key is missing.
 - Interface key types such as `any` require Go 1.20+. For a map keyed by
-  `any`, pass a string variable `key` as `any(key)` to `Nested`, `Append`,
-  or `GetOr`.
+  `any`, pass a string variable `key` as `any(key)` to `Nested`, `Append`, `GetOr`,
+  or `GetOrInit`.
 - For a map of `[]any` slices, pass a string variable `value` as
   `mapx.Append(&m, key, any(value))`.
 - For a map of `any` values, pass an `int` variable `fallback` as
-  `mapx.GetOr(m, key, any(fallback))`.
+  `mapx.GetOr(m, key, any(fallback))`. For `GetOrInit`, use a function that
+  returns `any`, such as `func() any { return 42 }`.
 - Synchronize access to shared maps when any goroutine may write.

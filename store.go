@@ -9,3 +9,15 @@ func Append[M ~map[K]S, K comparable, S ~[]E, E any](m *M, key K, values ...E) {
 	dst := Ensure(m)
 	dst[key] = append(dst[key], values...)
 }
+
+// GetOrInit returns the value at key, even if it's zero or nil.
+// If the key is missing, it stores and returns newValue().
+// It panics if m is nil or if newValue is nil for a missing key.
+func GetOrInit[M ~map[K]V, K comparable, V any](m *M, key K, newValue func() V) V {
+	if value, ok := (*m)[key]; ok {
+		return value
+	}
+	value := newValue()
+	Ensure(m)[key] = value
+	return value
+}
